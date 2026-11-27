@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Wortwandel</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="description" content="Wortwandel – verwandle ein Wort in ein anderes, Buchstabe für Buchstabe.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Instrument+Sans:wght@400;500;600&family=JetBrains+Mono:wght@500;700&display=swap">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<canvas id="bg" aria-hidden="true"></canvas>
+<canvas id="fx" aria-hidden="true"></canvas>
+
+<div class="app">
+  <header class="top">
+    <h1 class="logo" aria-label="Wortwandel">
+      <span class="logo-cycle" id="logoCycle" aria-hidden="true"></span><span class="logo-rest" aria-hidden="true">wandel</span>
+    </h1>
+    <nav class="top-actions">
+      <button class="icon-btn" id="btnHelp" aria-label="Spielregeln" title="Spielregeln">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M9.2 9.3a2.9 2.9 0 0 1 5.6 1c0 1.9-2.8 2.4-2.8 4.2"/><circle cx="12" cy="17.6" r=".6" class="fill"/></svg>
+      </button>
+      <button class="icon-btn" id="btnStats" aria-label="Statistik" title="Statistik">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V11M12 20V5M19 20v-6"/></svg>
+      </button>
+      <button class="icon-btn" id="btnSound" aria-label="Ton an/aus" title="Ton an/aus" aria-pressed="true">
+        <svg viewBox="0 0 24 24" aria-hidden="true" class="snd-on"><path d="M4 10v4h3l5 4V6L7 10H4Z"/><path d="M16 8.5a5 5 0 0 1 0 7M18.6 6a8.5 8.5 0 0 1 0 12"/></svg>
+        <svg viewBox="0 0 24 24" aria-hidden="true" class="snd-off"><path d="M4 10v4h3l5 4V6L7 10H4Z"/><path d="m16 9.5 5 5m0-5-5 5"/></svg>
+      </button>
+    </nav>
+  </header>
+
+  <section class="setup" aria-label="Spielmodus">
+    <div class="seg" role="tablist" id="modeSeg">
+      <button role="tab" data-mode="daily" aria-selected="true">Täglich</button>
+      <button role="tab" data-mode="free" aria-selected="false">Frei</button>
+    </div>
+    <div class="seg seg-small" role="radiogroup" id="diffSeg" aria-label="Schwierigkeit">
+      <button role="radio" data-diff="easy" aria-checked="false">Leicht</button>
+      <button role="radio" data-diff="medium" aria-checked="true">Mittel</button>
+      <button role="radio" data-diff="hard" aria-checked="false">Schwer</button>
+    </div>
+  </section>
+
+  <section class="hud" aria-live="polite">
+    <div class="hud-item"><span class="hud-label">Züge</span><span class="hud-val" id="hudMoves">0</span></div>
+    <div class="hud-item"><span class="hud-label">Bestweg</span><span class="hud-val" id="hudPar">–</span></div>
+    <div class="hud-item hud-near"><span class="hud-label">Treffer</span><span class="pips" id="hudPips"><i></i><i></i><i></i><i></i></span></div>
+    <div class="hud-item"><span class="hud-label">Zeit</span><span class="hud-val" id="hudTime">0:00</span></div>
+  </section>
+
+  <main class="board" id="board">
+    <div class="ladder" id="ladder" aria-label="Bisheriger Weg"></div>
+
+    <div class="play" id="play">
+      <div class="play-label"><span>Dein nächstes Wort</span><span class="play-tip" id="playTip">Tippe ein Feld an und wähle einen Buchstaben</span></div>
+      <div class="row row-play" id="playRow" role="group" aria-label="Aktuelles Wort"></div>
+    </div>
+
+    <div class="goal">
+      <div class="goal-label">Ziel</div>
+      <div class="row row-goal" id="goalRow" aria-label="Zielwort"></div>
+    </div>
+  </main>
+
+  <section class="controls">
+    <button class="btn ghost" id="btnUndo" title="Letzten Zug zurücknehmen (Strg+Z)">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>Zurück
+    </button>
+    <button class="btn ghost" id="btnHint" title="Tipp anzeigen">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.6 10.8c.6.5 1 1.2 1 2V16h5.2v-.2c0-.8.4-1.5 1-2A6 6 0 0 0 12 3Z"/></svg>Tipp
+    </button>
+    <button class="btn ghost" id="btnGiveUp" title="Lösung zeigen">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V4M5 4h11l-2 4 2 4H5"/></svg>Lösung
+    </button>
+    <button class="btn primary" id="btnNew" title="Neues Rätsel">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.4-5.7"/><path d="M20 4v5h-5"/></svg>Neu
+    </button>
+  </section>
+
+  <section class="keyboard" id="keyboard" aria-label="Tastatur"></section>
+
+  <footer class="foot">
+    Wörter aus dem Hunspell-Wörterbuch (igerman98) · Jedes Wort lässt sich mit einem Klick im Duden nachschlagen
+  </footer>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="assertive"></div>
+
+<!-- Dialoge -->
+<div class="modal" id="modalHelp" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="helpTitle">
+    <button class="close" data-close aria-label="Schließen">×</button>
+    <h2 id="helpTitle">So wird gespielt</h2>
+    <p>Verwandle das <strong>Startwort</strong> in das <strong>Zielwort</strong>. In jedem Zug änderst du genau <strong>einen Buchstaben</strong>, die Reihenfolge bleibt gleich. Jedes Zwischenwort muss ein echtes deutsches Wort sein.</p>
+    <div class="example" id="helpExample"></div>
+    <ul class="rules">
+      <li><kbd>Klick</kbd> oder <kbd>←</kbd><kbd>→</kbd> wählt das Feld, ein Buchstabe ersetzt es.</li>
+      <li><kbd>Enter</kbd> bestätigt, <kbd>⌫</kbd> verwirft die Änderung, <kbd>Strg</kbd>+<kbd>Z</kbd> nimmt einen Zug zurück.</li>
+      <li>Grün leuchtende Felder stimmen schon mit dem Ziel überein.</li>
+      <li>Schaffst du es im <strong>Bestweg</strong>, gibt es drei Sterne.</li>
+      <li>Erlaubt sind auch gebeugte Formen wie <em>ging</em>, <em>Kühe</em> oder <em>hält</em>. Eigennamen und Abkürzungen zählen nicht.</li>
+    </ul>
+    <button class="btn primary wide" data-close>Los geht's</button>
+  </div>
+</div>
+
+<div class="modal" id="modalStats" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="statsTitle">
+    <button class="close" data-close aria-label="Schließen">×</button>
+    <h2 id="statsTitle">Statistik</h2>
+    <div class="stat-grid" id="statGrid"></div>
+    <h3 class="sub">Sterne pro gelöstem Rätsel</h3>
+    <div class="dist" id="statDist"></div>
+    <button class="btn ghost wide" id="btnResetStats">Statistik zurücksetzen</button>
+  </div>
+</div>
+
+<div class="modal" id="modalEnd" hidden>
+  <div class="sheet sheet-end" role="dialog" aria-modal="true" aria-labelledby="endTitle">
+    <button class="close" data-close aria-label="Schließen">×</button>
+    <div class="stars" id="endStars"></div>
+    <h2 id="endTitle">Geschafft!</h2>
+    <p class="end-sub" id="endSub"></p>
+    <div class="end-path" id="endPath"></div>
+    <div class="end-actions">
+      <button class="btn ghost" id="btnShare">Ergebnis kopieren</button>
+      <button class="btn primary" id="btnAgain">Nächstes Rätsel</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="modalConfirm" hidden>
+  <div class="sheet sheet-small" role="dialog" aria-modal="true" aria-labelledby="confirmTitle">
+    <h2 id="confirmTitle">Lösung anzeigen?</h2>
+    <p>Das Rätsel gilt dann als nicht gelöst.</p>
+    <div class="end-actions">
+      <button class="btn ghost" data-close>Weiterspielen</button>
+      <button class="btn danger" id="btnConfirmGiveUp">Lösung zeigen</button>
+    </div>
+  </div>
+</div>
+
+<script src="js/words.js"></script>
+<script src="js/game.js"></script>
+</body>
+</html>
